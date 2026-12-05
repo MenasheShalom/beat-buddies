@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Beat Buddies</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a bright, friendly toy for a 6-year-old
+   IDEA a real practice pad on a sunny rug, with a buddy who counts you in like a teacher
+   PICTURE the pad itself, large and tappable, with the count-in drawn on it; a rhythm strip below it
+   COLOUR sunny yellow ground, deep plum ink outlines, rubber grey pad, red and blue accents, gold for great hits
+   TYPE Fredoka for everything
+   LAYOUT title bar, pad centred, rhythm strip full width, buddy and buttons; phone stacks the same */
+:root{color-scheme:light;--bg:#ffd447;--ink:#23164a;--card:#fffaf0;--red:#e8333a;--blue:#2f6fed;--gold:#ffb703;--soft:color-mix(in srgb,#23164a 35%,transparent)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 Fredoka,"Trebuchet MS",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:14px max(4vw,16px) 0;max-width:1040px;margin:0 auto}
+h1{margin:0;font-size:clamp(30px,5vw,44px);line-height:1.05;letter-spacing:-.02em;font-weight:700}
+.stars{display:flex;gap:6px}
+.stars svg{width:34px;height:34px}
+.stars path{fill:#fff3c4;stroke:var(--soft);stroke-width:2.5;stroke-linejoin:round}
+.stars .on path{fill:var(--gold);stroke:var(--ink)}
+.stars .pop{animation:pop .5s ease}
+.stage{max-width:1040px;margin:0 auto;padding:0 max(2vw,12px)}
+#pad{display:block;width:100%;max-width:620px;height:auto;max-height:44vh;margin:0 auto;touch-action:manipulation;user-select:none;cursor:pointer}
+#pad:focus{outline:none}
+#pad:focus-visible #ring{stroke:var(--blue)}
+#ring{opacity:0}
+#pad.hit #ring{opacity:1}
+#pad.hit #face{fill:#cfd4dc}
+#count{font-family:Fredoka,sans-serif;font-weight:700;pointer-events:none}
+.strip{max-width:860px;margin:6px auto 0;padding:0 max(2vw,16px)}
+.track{position:relative;height:86px;background:var(--card);border:3px solid var(--ink);border-radius:20px;overflow:hidden}
+.col{position:absolute;top:0;bottom:0;border-left:2px dashed color-mix(in srgb,#23164a 18%,transparent)}
+.col:first-child{border-left:0}
+.note{position:absolute;top:18px;width:40px;height:40px;margin-left:-20px;border-radius:50%;border:3px solid var(--ink);background:var(--red);transition:transform .12s}
+.note.now{transform:scale(1.25)}
+.note.great{background:var(--gold)}
+.note.good{background:var(--blue)}
+.note.miss{background:#fff;border-style:dashed;border-color:var(--red)}
+.tap{position:absolute;top:8px;width:4px;height:60px;margin-left:-2px;border-radius:2px;background:var(--ink)}
+.tap.extra{background:var(--red)}
+.head{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:var(--blue);display:none}
+.words{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:4px;font-weight:700;font-size:18px}
+.words span{padding-left:calc(24% - 10px)}
+.words .shh{opacity:.45}
+.panel{max-width:1040px;margin:0 auto;padding:12px max(2vw,16px) 14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px 20px;align-items:center}
+.buddy{width:84px;height:84px}
+.talk{background:var(--card);border:3px solid var(--ink);border-radius:22px;padding:12px 18px;position:relative}
+.talk::before{content:"";position:absolute;left:-14px;top:22px;border:12px solid transparent;border-right-color:var(--ink);border-left:0}
+.say{margin:0;font-size:clamp(18px,2.4vw,22px);font-weight:600}
+.step{margin:2px 0 0;font-size:15px;opacity:.8}
+.btns{display:flex;flex-direction:column;gap:10px}
+.speed{display:flex;gap:8px}
+button{font:inherit;font-weight:700;font-size:19px;min-height:50px;padding:8px 20px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 0 var(--ink);white-space:nowrap}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+button:focus-visible{outline:4px solid var(--blue);outline-offset:3px}
+button:disabled{opacity:.45;cursor:default;transform:none;box-shadow:0 4px 0 var(--ink)}
+#listen{background:var(--blue);color:#fff}
+#go{background:var(--red);color:#fff}
+.speed button{font-size:16px;min-height:44px;padding:6px 14px;flex:1}
+.speed button[aria-pressed=true]{background:var(--ink);color:#fff}
+.foot{max-width:1040px;margin:0 auto;padding:0 max(2vw,16px) 18px;font-size:14px;opacity:.85}
+
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:600;background:var(--card);border:3px solid var(--ink);border-radius:999px;padding:6px 14px;min-height:44px}
+.chip i{width:12px;height:12px;border-radius:50%;background:#9aa0aa;display:inline-block}
+.chip.on i{background:var(--red);box-shadow:0 0 0 4px color-mix(in srgb,var(--red) 30%,transparent)}
+.chip.live i{animation:blink 1s infinite}
+#gear{font-size:16px;min-height:44px;padding:6px 16px}
+.sheet{position:fixed;inset:0;background:color-mix(in srgb,#23164a 55%,transparent);display:none;place-items:center;padding:16px;z-index:5}
+.sheet.open{display:grid}
+.box{background:var(--card);border:3px solid var(--ink);border-radius:24px;max-width:560px;width:100%;max-height:100%;overflow:auto;padding:20px 22px}
+.box h2{margin:0 0 4px;font-size:28px;line-height:1.1}
+.box p{margin:6px 0}
+.box .row{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.meter{height:22px;border:3px solid var(--ink);border-radius:12px;background:#fff;overflow:hidden;position:relative}
+.meter b{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--blue)}
+.meter s{position:absolute;top:0;bottom:0;width:3px;background:var(--red)}
+.box label{font-weight:600;display:block;margin-top:12px}
+.box input[type=range]{width:100%;height:44px;accent-color:var(--blue)}
+.small{font-size:15px;opacity:.85}
+#hits{font-weight:700}
+@media(orientation:portrait) and (min-width:700px){#pad{max-width:760px;max-height:50vh}.stage{padding-top:30px}.track{height:110px}.note{top:30px;width:48px;height:48px;margin-left:-24px}.tap{top:14px;height:80px}.strip{margin-top:24px}.panel{padding-top:28px}}
+@keyframes blink{50%{opacity:.35}}
+@media(min-width:900px){#pad{max-height:46vh}button{font-size:21px;min-height:56px}}
+@keyframes pop{0%{transform:scale(.4)}70%{transform:scale(1.3)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.stars .pop{animation:none}.note{transition:none}}
+@media(max-width:700px){.panel{grid-template-columns:auto minmax(0,1fr)}.btns{grid-column:1/-1}.buddy{width:60px;height:60px}#pad{max-height:none}.words{font-size:15px}.note{width:32px;height:32px;margin-left:-16px;top:22px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Beat Buddies</h1>
+  <div class="stars" id="stars" aria-label="Stars earned"></div>
+  <div class="tools"><span class="chip" id="chip"><i></i><span id="chipT">Tap mode</span></span><button id="gear" type="button">Grown-ups</button></div>
+</header>
+
+<div class="stage">
+<svg id="pad" viewBox="0 0 600 360" tabindex="0" role="button" aria-label="Practice pad. Tap it, or press Space, F or J">
+  <defs>
+    <radialGradient id="rug" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#ff9d5c"/><stop offset="1" stop-color="#f2702a"/></radialGradient>
+    <radialGradient id="gum" cx="45%" cy="35%" r="70%"><stop offset="0" stop-color="#c3c8d0"/><stop offset="1" stop-color="#8d939e"/></radialGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f0b46a"/><stop offset="1" stop-color="#c9823a"/></linearGradient>
+  </defs>
+  <ellipse cx="300" cy="318" rx="290" ry="34" fill="url(#rug)" stroke="#23164a" stroke-width="3"/>
+  <ellipse cx="300" cy="318" rx="240" ry="22" fill="none" stroke="#ffd447" stroke-width="3" stroke-dasharray="14 10"/>
+  <!-- pad base -->
+  <path d="M110 190 L110 230 A190 72 0 0 0 490 230 L490 190 Z" fill="#2d2440" stroke="#23164a" stroke-width="3"/>
+  <ellipse cx="300" cy="190" rx="190" ry="72" fill="#3a3052" stroke="#23164a" stroke-width="3"/>
+  <ellipse id="ring" cx="300" cy="184" rx="176" ry="66" fill="none" stroke="#fff" stroke-width="10"/>
+  <ellipse id="face" cx="300" cy="184" rx="150" ry="56" fill="url(#gum)" stroke="#23164a" stroke-width="3"/>
+  <ellipse cx="300" cy="184" rx="40" ry="15" fill="none" stroke="#7a808b" stroke-width="2"/>
+  <!-- sticks resting on the rug -->
+  <g stroke="#23164a" stroke-width="3" stroke-linejoin="round">
+    <path d="M60 300 L230 278 L232 288 L62 312 Z" fill="url(#wood)"/>
+    <ellipse cx="232" cy="283" rx="7" ry="6" fill="#f0b46a"/>
+    <path d="M370 288 L540 300 L538 312 L368 298 Z" fill="url(#wood)"/>
+    <ellipse cx="368" cy="293" rx="7" ry="6" fill="#f0b46a"/>
+  </g>
+  <text id="count" x="300" y="202" text-anchor="middle" font-size="54" fill="#23164a"></text>
+</svg>
+</div>
+
+<div class="strip">
+  <div class="track" id="track" aria-label="Rhythm strip"></div>
+  <div class="words" id="words"></div>
+</div>
+
+<section class="panel">
+  <svg class="buddy" viewBox="0 0 100 100" aria-hidden="true">
+    <path d="M18 8 L34 34 M82 8 L66 34" stroke="#23164a" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="18" cy="8" r="7" fill="#fff" stroke="#23164a" stroke-width="3"/><circle cx="82" cy="8" r="7" fill="#fff" stroke="#23164a" stroke-width="3"/>
+    <rect x="14" y="30" width="72" height="62" rx="14" fill="#2f6fed" stroke="#23164a" stroke-width="3"/>
+    <ellipse cx="50" cy="32" rx="36" ry="10" fill="#fffdf5" stroke="#23164a" stroke-width="3"/>
+    <circle cx="37" cy="58" r="8" fill="#fff" stroke="#23164a" stroke-width="2.5"/><circle cx="63" cy="58" r="8" fill="#fff" stroke="#23164a" stroke-width="2.5"/>
+    <circle cx="38" cy="59" r="3.6" fill="#23164a"/><circle cx="64" cy="59" r="3.6" fill="#23164a"/>
+    <path id="mouth" d="M38 74 Q50 84 62 74" fill="none" stroke="#23164a" stroke-width="4" stroke-linecap="round"/>
+  </svg>
+  <div class="talk" aria-live="polite">
+    <p class="say" id="say">Hi! I'm Bop. Press Listen to hear the first beat.</p>
+    <p class="step" id="step"></p>
+  </div>
+  <div class="btns">
+    <button id="listen" type="button">Listen</button>
+    <button id="go" type="button">My turn</button>
+    <div class="speed"><button id="slow" type="button" aria-pressed="true">Turtle</button><button id="fast" type="button" aria-pressed="false">Rabbit</button></div>
+  </div>
+</section>
+<p class="foot">Built for 6-year-olds with one practice pad and a tablet. Bop counts 1 2 3 4, then listens to the real pad through the microphone. With no microphone, tap the pad on screen or press Space, F or J.</p>
+
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh">
+ <div class="box">
+  <h2 id="sh">Grown-up setup</h2>
+  <p>Beat Buddies listens to the real practice pad through the tablet's microphone. Put the tablet near the pad, turn the volume up, and avoid headphones.</p>
+  <div class="row"><button id="micOn" type="button">Listen to the pad</button><button id="tapOn" type="button">Tap on screen instead</button></div>
+  <p class="small" id="micMsg">Microphone is off.</p>
+  <label>Hit the pad: the bar should jump past the red line. <span id="hits"></span></label>
+  <div class="meter"><b id="lvl"></b><s id="thr"></s></div>
+  <label for="sens">Sensitivity (lower it if talking counts as hits)</label>
+  <input id="sens" type="range" min="1" max="10" step="1" value="6">
+  <label>Timing check: stay quiet while Bop plays 8 clicks.</label>
+  <div class="row"><button id="cal" type="button">Check timing</button></div>
+  <p class="small" id="calMsg">Not checked yet. A standard delay is used.</p>
+  <label><input id="voice" type="checkbox" checked style="width:22px;height:22px;vertical-align:middle"> Bop reads his words out loud</label>
+  <div class="row"><button id="done" type="button" style="background:var(--red);color:#fff">Let's play</button></div>
+ </div>
+</div>
+<script>
+{
+const LESSON=[
+  {title:'Steady beat',p:[0,1,2,3]},
+  {title:'Ta and shh',p:[0,2]},
+  {title:'Ta ta ti-ti ta',p:[0,1,2,2.5,3]},
+  {title:'Ti-ti ta, ti-ti ta',p:[0,.5,1,2,2.5,3]},
+  {title:'Ti-ti party',p:[0,.5,1,1.5,2,3]}
+];
+const SPEEDS={slow:66,fast:88};
+const PRAISE=['Yes! Right on the beat!','Wow, great rhythm!','Super steady!','You rock!','Perfect drummer!'];
+const ORD=['first','second','third','fourth','fifth','sixth'];
+
+const $=id=>document.getElementById(id);
+const pad=$('pad'),say=$('say'),stepEl=$('step'),track=$('track'),words=$('words'),starsEl=$('stars'),countEl=$('count'),mouth=$('mouth');
+const listenBtn=$('listen'),goBtn=$('go'),slowBtn=$('slow'),fastBtn=$('fast');
+const sheet=$('sheet'),chip=$('chip'),chipT=$('chipT'),micMsg=$('micMsg'),lvl=$('lvl'),thrEl=$('thr'),sens=$('sens'),calMsg=$('calMsg'),voice=$('voice'),hitsEl=$('hits');
+
+const store={get(k,d){try{const v=localStorage.getItem('bb_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('bb_'+k,JSON.stringify(v))}catch(e){}}};
+
+let st={step:0,stars:[],speed:'slow'};
+let phase='idle',timers=[],raf=0,hits=[],perf0=0,mStart=0,spb=1,misses=0,a0=0;
+let micOn=false,micLatency=store.get('lat',null),calib=null,hitCount=0;
+
+/* ---------- sound ---------- */
+let ac=null,nb=null;
+function audio(){
+  if(!ac){
+    try{ac=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});}catch(e){return null}
+    nb=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);
+    const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  }
+  if(ac.state==='suspended')ac.resume().catch(()=>{});
+  return ac;
+}
+const outLat=()=>ac?(ac.outputLatency||ac.baseLatency||.02):.02;
+function env(g,t,peak,dur){g.gain.setValueAtTime(peak,t);g.gain.exponentialRampToValueAtTime(.001,t+dur)}
+function padSound(t,vol){
+  if(!ac)return;t=t??ac.currentTime+.005;vol=vol??1;
+  const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();
+  s.buffer=nb;f.type='bandpass';f.frequency.value=2200;f.Q.value=.8;env(g,t,.9*vol,.09);
+  s.connect(f).connect(g).connect(ac.destination);s.start(t);s.stop(t+.15);
+  const o=ac.createOscillator(),g2=ac.createGain();o.frequency.setValueAtTime(420,t);o.frequency.exponentialRampToValueAtTime(180,t+.06);env(g2,t,.5*vol,.07);o.connect(g2).connect(ac.destination);o.start(t);o.stop(t+.1);
+}
+function click(t,accent,vol){
+  const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=accent?1600:1100;env(g,t,(accent?.25:.15)*(vol??1),.04);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.06);
+}
+
+/* ---------- Bop's voice ---------- */
+voice.checked=store.get('voice',true);
+function speak(text,then){
+  say.textContent=text;
+  const done=()=>{if(then){const f=then;then=null;f()}};
+  if(!voice.checked||!window.speechSynthesis){if(then)later(done,900);return}
+  try{
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text.replace('shh','shh,'));u.rate=.95;u.pitch=1.3;
+    u.onend=done;u.onerror=done;speechSynthesis.speak(u);
+    if(then)later(done,Math.min(6000,900+text.length*75));
+  }catch(e){if(then)later(done,900)}
+}
+function hush(){try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}}
+
+/* ---------- microphone: onset detection ---------- */
+const WORKLET=`class O extends AudioWorkletProcessor{constructor(){super();this.floor=.005;this.last=-1;this.minAbs=.08;this.ratio=5;this.gap=.09;this.cnt=0;this.acc=0;this.port.onmessage=e=>Object.assign(this,e.data)}
+process(ins){const x=ins[0]&&ins[0][0];if(!x)return true;const thr=Math.max(this.minAbs,this.floor*this.ratio);let pk=0,idx=-1;
+for(let i=0;i<x.length;i++){const a=x[i]<0?-x[i]:x[i];if(a>pk)pk=a;if(idx<0&&a>thr)idx=i}
+const t=currentTime;if(idx>=0&&t-this.last>this.gap){this.last=t;this.port.postMessage({hit:t+idx/sampleRate,pk})}
+if(pk<thr)this.floor=this.floor*.995+pk*.005;
+if(pk>this.acc)this.acc=pk;if(++this.cnt>=10){this.port.postMessage({lvl:this.acc,thr});this.cnt=0;this.acc=0}return true}}
+registerProcessor('onset',O)`;
+let micNode=null,micStream=null,setDet=()=>{};
+const minAbsFor=v=>.32*Math.pow(.62,v-1);
+async function startMic(){
+  if(!audio()){micMsg.textContent='Sound is not available in this browser.';return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){micMsg.textContent='This page can\'t use the microphone here. Open it from its own https link in Safari or Chrome.';return}
+  micMsg.textContent='Asking for the microphone…';
+  try{
+    micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  }catch(e){micMsg.textContent='The microphone was blocked. Allow it in the browser settings, or use tap mode.';return}
+  const src=ac.createMediaStreamSource(micStream),sink=ac.createGain();sink.gain.value=0;sink.connect(ac.destination);
+  try{
+    const url=URL.createObjectURL(new Blob([WORKLET],{type:'application/javascript'}));
+    await ac.audioWorklet.addModule(url);
+    micNode=new AudioWorkletNode(ac,'onset');
+    micNode.port.onmessage=e=>onMic(e.data);
+    setDet=o=>micNode.port.postMessage(o);
+    src.connect(micNode);micNode.connect(sink);
+  }catch(e){
+    // older browsers: same detector on the main thread
+    const sp=ac.createScriptProcessor(512,1,1);let floor=.005,last=-1,cnt=0,acc=0,det={minAbs:.08,ratio:5,gap:.09};
+    setDet=o=>Object.assign(det,o);
+    sp.onaudioprocess=ev=>{const x=ev.inputBuffer.getChannelData(0),t=ev.playbackTime-x.length/ac.sampleRate;const thr=Math.max(det.minAbs,floor*det.ratio);let pk=0,idx=-1;
+      for(let i=0;i<x.length;i++){const a=Math.abs(x[i]);if(a>pk)pk=a;if(idx<0&&a>thr)idx=i}
+      if(idx>=0&&t-last>det.gap){last=t;onMic({hit:t+idx/ac.sampleRate,pk})}
+      if(pk<thr)floor=floor*.99+pk*.01;if(pk>acc)acc=pk;if(++cnt>=2){onMic({lvl:acc,thr});cnt=0;acc=0}};
+    src.connect(sp);sp.connect(sink);micNode=sp;
+  }
+  setDet({minAbs:minAbsFor(+sens.value)});
+  micOn=true;store.set('mode','mic');setChip();
+  micMsg.textContent='Listening. Hit the pad a few times and watch the bar.';
+}
+function onMic(m){
+  if(m.lvl!==undefined){lvl.style.width=Math.min(100,Math.sqrt(m.lvl)*100)+'%';thrEl.style.left=Math.min(98,Math.sqrt(m.thr)*100)+'%';return}
+  if(calib){calib.push(m.hit);return}
+  hitCount++;hitsEl.textContent=`Heard ${hitCount} hit${hitCount===1?'':'s'}.`;
+  if(phase==='turn'){flash();record(m.hit-(micLatency??(outLat()+.03)))}
+  else if(phase==='idle'||phase==='ready'){flash()}
+}
+function setChip(){chip.classList.toggle('on',micOn);chipT.textContent=micOn?'Listening to pad':'Tap mode'}
+async function calibrate(){
+  if(!micOn){calMsg.textContent='Turn on "Listen to the pad" first.';return}
+  hush();clearAll();calib=[];$('cal').disabled=true;calMsg.textContent='Shh… listening to the clicks.';
+  const gap=.5,t0=ac.currentTime+.4,clicks=[];
+  for(let i=0;i<8;i++){const t=t0+i*gap;clicks.push(t);const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=2000;env(g,t,.6,.03);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.05)}
+  later(()=>{
+    const d=[];clicks.forEach(c=>{const h=calib.filter(x=>x>c-.02&&x<c+.35);if(h.length)d.push(h[0]-c)});
+    calib=null;$('cal').disabled=false;
+    if(d.length<4){calMsg.textContent=`Only heard ${d.length} of 8 clicks. Turn the volume up, take off headphones and try again. A standard delay is used for now.`;return}
+    d.sort((a,b)=>a-b);micLatency=d[d.length>>1];store.set('lat',micLatency);
+    calMsg.textContent=`Done. Sound delay on this tablet is about ${Math.round(micLatency*1000)} ms, and Bop will allow for it.`;
+  },(.4+8*gap+.4)*1000);
+}
+
+/* ---------- drawing ---------- */
+const starPath='M20 3 L25 14 L37 15 L28 23 L31 35 L20 29 L9 35 L12 23 L3 15 L15 14 Z';
+function drawStars(popIdx){starsEl.innerHTML=LESSON.map((_,i)=>`<svg viewBox="0 0 40 40" class="${st.stars[i]?'on':''}${i===popIdx?' pop':''}" aria-hidden="true"><path d="${starPath}"/></svg>`).join('');starsEl.setAttribute('aria-label',`${st.stars.filter(Boolean).length} of ${LESSON.length} stars`)}
+const pct=b=>(b*25+6)+'%';
+function drawTrack(res){
+  const p=LESSON[st.step].p;
+  let h=[0,1,2,3].map(b=>`<div class="col" style="left:${b*25}%"></div>`).join('');
+  h+=p.map((b,i)=>`<div class="note${res?' '+res.notes[i].grade:''}" data-i="${i}" style="left:${pct(b)}"></div>`).join('');
+  if(res)h+=res.taps.map(t=>`<div class="tap${t.extra?' extra':''}" style="left:${pct(Math.max(-.2,Math.min(3.75,t.b)))}"></div>`).join('');
+  h+='<div class="head" id="head"></div>';
+  track.innerHTML=h;
+  words.innerHTML=[0,1,2,3].map(b=>{const on=p.includes(b),and=p.includes(b+.5);const w=on&&and?'ti-ti':on?'ta':'shh';return `<span class="${w==='shh'?'shh':''}">${w}</span>`}).join('');
+}
+function drawStep(){stepEl.textContent=phase==='finished'?'Lesson 1 complete!':`Lesson 1, rhythm ${st.step+1} of ${LESSON.length}: ${LESSON[st.step].title}`}
+function face(k){mouth.setAttribute('d',k==='oops'?'M38 78 Q50 70 62 78':k==='wow'?'M40 72 Q50 90 60 72 Z':'M38 74 Q50 84 62 74')}
+function flash(){pad.classList.add('hit');setTimeout(()=>pad.classList.remove('hit'),90)}
+function busy(on){listenBtn.disabled=goBtn.disabled=slowBtn.disabled=fastBtn.disabled=on}
+function setSpeed(s){st.speed=s;slowBtn.setAttribute('aria-pressed',s==='slow');fastBtn.setAttribute('aria-pressed',s==='fast')}
+function clearAll(){timers.forEach(clearTimeout);timers=[];cancelAnimationFrame(raf);countEl.textContent='';chip.classList.remove('live')}
+function later(fn,ms){timers.push(setTimeout(fn,Math.max(0,ms)))}
+
+/* ---------- one measure: count-in then 4 beats ---------- */
+function measure(kind){
+  if(!audio())return;
+  hush();clearAll();busy(true);phase=kind==='turn'?'countin':'demo';hits=[];face();
+  spb=60/SPEEDS[st.speed];
+  const lead=.35;a0=ac.currentTime+lead;perf0=performance.now()+lead*1000;mStart=4*spb;
+  const p=LESSON[st.step].p;
+  drawTrack(null);
+  say.textContent=kind==='demo'?'Listen to Bop. 1, 2, 3, 4, then the beat!':'Get ready… Bop counts you in!';
+  for(let i=0;i<4;i++){click(a0+i*spb,i===0);later(()=>{countEl.textContent=i+1},lead*1000+i*spb*1000)}
+  // the microphone only counts hits after the last count-in click has faded
+  if(kind==='turn')later(()=>{phase='turn';if(micOn)chip.classList.add('live')},lead*1000+(mStart-.5*spb)*1000);
+  later(()=>{countEl.textContent=kind==='turn'?'Go!':'';if(kind==='turn')say.textContent='Play now!'},lead*1000+mStart*1000-80);
+  if(kind==='demo')for(let i=0;i<4;i++)click(a0+mStart+i*spb,i===0,.6);
+  else if(!micOn)for(let i=0;i<4;i++)click(a0+mStart+i*spb,i===0,.35);
+  p.forEach((b,i)=>{
+    const t=mStart+b*spb;
+    if(kind==='demo'){padSound(a0+t);later(()=>{flash();markNow(i)},lead*1000+t*1000)}
+    else if(misses>=2)later(()=>markNow(i),lead*1000+t*1000-40);
+  });
+  later(()=>countEl.textContent='',lead*1000+(mStart+.6*spb)*1000);
+  const head=$('head');head.style.display='block';
+  const loop=()=>{const b=((performance.now()-perf0)/1000-mStart)/spb;
+    if(b>=-.5)head.style.left=pct(Math.min(3.75,Math.max(0,b)));
+    if(b<4.3)raf=requestAnimationFrame(loop)};
+  raf=requestAnimationFrame(loop);
+  later(()=>{head.style.display='none';chip.classList.remove('live');kind==='demo'?afterDemo():judge()},lead*1000+(mStart+4*spb+.35)*1000);
+}
+function record(t){const b=(t-a0-mStart)/spb;if(b>-.6&&b<4.3)hits.push(b)}
+function markNow(i){const n=track.querySelector(`.note[data-i="${i}"]`);if(!n)return;n.classList.add('now');setTimeout(()=>n.classList.remove('now'),160)}
+function afterDemo(){phase='ready';busy(false);speak(micOn?'Your turn! Press My turn, wait for 1 2 3 4, then play your pad.':'Your turn! Press My turn, wait for 1 2 3 4, then tap.')}
+
+/* ---------- judging ---------- */
+function judge(){
+  phase='ready';busy(false);
+  const p=LESSON[st.step].p,tol=Math.min(.2,spb*.24),great=tol*.5;
+  const used=new Set();
+  const notes=p.map(b=>{
+    let best=-1,bd=1e9;
+    hits.forEach((t,j)=>{if(used.has(j))return;const d=(t-b)*spb;if(Math.abs(d)<Math.abs(bd)){bd=d;best=j}});
+    if(best>=0&&Math.abs(bd)<=tol){used.add(best);return{grade:Math.abs(bd)<=great?'great':'good',d:bd}}
+    return{grade:'miss',d:best>=0?bd:null};
+  });
+  const tapList=hits.map((b,j)=>({b,extra:!used.has(j)}));
+  const extras=tapList.filter(t=>t.extra).length;
+  drawTrack({notes,taps:tapList});
+  const ok=notes.every(n=>n.grade!=='miss')&&extras<=1;
+  if(ok){
+    misses=0;face('wow');st.stars[st.step]=true;drawStars(st.step);
+    const perfect=notes.every(n=>n.grade==='great')&&!extras;
+    const msg=perfect?'Perfect! Every hit was right on time!':PRAISE[st.step%PRAISE.length];
+    if(st.step===LESSON.length-1){speak(msg,finish);return}
+    busy(true);
+    speak(msg,()=>later(()=>{st.step++;drawStep();busy(false);measure('demo')},500));
+    return;
+  }
+  misses++;face('oops');
+  const i=notes.findIndex(n=>n.grade==='miss');
+  let msg;
+  if(!hits.length)msg=micOn?'I didn\'t hear the pad. Wait for Go, then play a bit louder.':'I didn\'t hear any taps. Wait for Go, then play.';
+  else if(i>=0&&notes[i].d!==null&&Math.abs(notes[i].d)<spb*.5)msg=`Close! Your ${ORD[i]} hit was a bit ${notes[i].d<0?'early. Wait a tiny bit longer':'late. Be a tiny bit quicker'}.`;
+  else if(i>=0)msg=`Oops, you missed the ${ORD[i]} hit. Look at the dots and try again.`;
+  else msg='Some extra hits snuck in. Remember, shh means quiet!';
+  if(misses>=2)msg+=' Watch the dots. They will jump when it\'s time to hit.';
+  if(misses>=3&&st.speed==='fast')msg+=' Try Turtle speed too.';
+  speak(msg);
+}
+function finish(){
+  phase='finished';face('wow');busy(false);drawStep();
+  speak(`You did it! ${LESSON.length} rhythms, ${LESSON.length} stars. You're a real drummer!`);
+  goBtn.textContent='Play again';listenBtn.disabled=true;
+  if(audio())[0,.15,.3,.45,.6,.9].forEach(d=>padSound(ac.currentTime+.05+d));
+}
+function restart(){clearAll();st.step=0;st.stars=[];misses=0;phase='idle';goBtn.textContent='My turn';drawStars();drawStep();drawTrack(null);busy(false);measure('demo')}
+
+/* ---------- input ---------- */
+function tap(){
+  if(!audio())return;
+  if(micOn&&(phase==='turn'||phase==='countin'))return; // the real pad is being heard; screen taps would echo
+  padSound();flash();
+  if(phase==='turn')record(ac.currentTime-outLat());
+}
+pad.addEventListener('pointerdown',e=>{e.preventDefault();tap()});
+document.addEventListener('keydown',e=>{
+  if(sheet.classList.contains('open'))return;
+  if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
+  const k=e.key.toLowerCase();
+  if(k!==' '&&k!=='f'&&k!=='j'&&k!=='enter')return;
+  const onBtn=e.target.tagName==='BUTTON';
+  if(onBtn&&phase!=='turn'&&phase!=='countin'&&phase!=='demo'&&(k===' '||k==='enter'))return;
+  if(k==='enter'&&e.target!==pad)return;
+  e.preventDefault();tap();
+});
+listenBtn.addEventListener('click',()=>{misses=Math.min(misses,1);measure('demo')});
+goBtn.addEventListener('click',()=>{phase==='finished'?restart():measure('turn')});
+slowBtn.addEventListener('click',()=>setSpeed('slow'));
+fastBtn.addEventListener('click',()=>setSpeed('fast'));
+$('gear').addEventListener('click',()=>{clearAll();busy(false);if(phase!=='finished')phase='idle';sheet.classList.add('open')});
+$('done').addEventListener('click',()=>{sheet.classList.remove('open');audio();if(phase!=='finished')speak(st.step?'Welcome back! Press Listen to keep going.':'Hi! I\'m Bop. Press Listen to hear the first beat.')});
+$('micOn').addEventListener('click',startMic);
+$('tapOn').addEventListener('click',()=>{micOn=false;store.set('mode','tap');setChip();micMsg.textContent='Tap mode: tap the pad on the screen.'});
+$('cal').addEventListener('click',calibrate);
+sens.value=store.get('sens',6);
+sens.addEventListener('input',()=>{store.set('sens',+sens.value);setDet({minAbs:minAbsFor(+sens.value)})});
+voice.addEventListener('change',()=>{store.set('voice',voice.checked);if(!voice.checked)hush()});
+if(micLatency!==null)calMsg.textContent=`Checked before: about ${Math.round(micLatency*1000)} ms delay.`;
+
+function start(data){
+  if(data&&Array.isArray(data.stars)){st.stars=data.stars;st.step=Math.min(data.step|0,LESSON.length-1);if(SPEEDS[data.speed])st.speed=data.speed}
+  setSpeed(st.speed);setChip();drawStars();drawStep();drawTrack(null);
+  if(st.step>0)say.textContent='Welcome back! Press Listen to keep going.';
+  if(store.get('mode',null)!=='tap'&&window.isSecureContext&&navigator.mediaDevices&&window.self===window.top)sheet.classList.add('open');
+}
+window.claude?.hot?.snapshot?.(()=>st);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
