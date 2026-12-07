@@ -203,7 +203,7 @@ en:{title:'Beat Buddies',gear:'Grown-ups',listen:'Listen',go:'My turn',again:'Pl
  stars:(a,b)=>`${a} of ${b} stars`,heard:n=>`Heard ${n} hit${n===1?'':'s'}.`,
  noSound:'Sound is not available in this browser.',noMic:"This page can't use the microphone here. Open it from its own https link in Safari or Chrome.",
  asking:'Asking for the microphone…',blocked:'The microphone was blocked. Allow it in the browser settings, or use tap mode.',
- listening:'Listening. Hit the pad a few times and watch the bar.',tapMode:'Tap mode: tap the pad on the screen.',
+ listening:'Listening. Hit the pad a few times and watch the bar.',micSilent:'The microphone is on but hears nothing. Close other apps that use the mic, then press Listen to the pad again.',micLost:'The microphone stopped. Press Listen to the pad again.',tapMode:'Tap mode: tap the pad on the screen.',
  calFirst:'Turn on "Listen to the pad" first.',calOn:'Shh… listening to the clicks.',
  calFew:n=>`Only heard ${n} of 8 clicks. Turn the volume up, take off headphones and try again. A standard delay is used for now.`,
  calDone:ms=>`Done. Sound delay on this tablet is about ${ms} ms, and Bop will allow for it.`,calBefore:ms=>`Checked before: about ${ms} ms delay.`,calNot:'Not checked yet. A standard delay is used.',
@@ -231,7 +231,7 @@ he:{title:'חברים לקצב',gear:'למבוגרים',listen:'הקשיבו',go
  stars:(a,b)=>`${a} מתוך ${b} כוכבים`,heard:n=>n===1?'שמעתי מכה אחת.':`שמעתי ${n} מכות.`,
  noSound:'אין צליל בדפדפן הזה.',noMic:'הדף לא יכול להשתמש במיקרופון כאן. פתחו אותו מהקישור שלו ב־Safari או Chrome.',
  asking:'מבקש גישה למיקרופון…',blocked:'הגישה למיקרופון נחסמה. אשרו אותה בהגדרות הדפדפן, או השתמשו במצב הקשה.',
- listening:'מקשיב. הכו על הפד כמה פעמים ותסתכלו על הפס.',tapMode:'מצב הקשה: מקישים על הפד שבמסך.',
+ listening:'מקשיב. הכו על הפד כמה פעמים ותסתכלו על הפס.',micSilent:'המיקרופון פועל אבל לא שומע כלום. סגרו אפליקציות אחרות שמשתמשות במיקרופון ולחצו שוב על להאזין לפד.',micLost:'המיקרופון הפסיק. לחצו שוב על להאזין לפד.',tapMode:'מצב הקשה: מקישים על הפד שבמסך.',
  calFirst:'קודם הפעילו "להאזין לפד".',calOn:'ששש… מקשיב לקליקים.',
  calFew:n=>`שמעתי רק ${n} מתוך 8 קליקים. הגבירו את הווליום, הורידו אוזניות ונסו שוב. בינתיים משתמשים בהשהיה רגילה.`,
  calDone:ms=>`מוכן. ההשהיה במכשיר הזה היא בערך ${ms} מילישניות, ובופ יתחשב בה.`,calBefore:ms=>`נבדק קודם: השהיה של בערך ${ms} מילישניות.`,calNot:'עוד לא נבדק. משתמשים בהשהיה רגילה.',
@@ -256,12 +256,18 @@ let micOn=false,micLatency=store.get('lat',null),calib=null,hitCount=0;
 let ac=null,nb=null;
 // iPhone/iPad: 'playback' lets sound play even when the ring/silent switch is on silent
 function session(t){try{if(navigator.audioSession&&navigator.audioSession.type!==t)navigator.audioSession.type=t}catch(e){}}
+function makeCtx(){
+  try{ac=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});}catch(e){ac=null;return null}
+  nb=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);
+  const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  // iPhone can pause ("interrupt") audio, e.g. when the mic starts or a call comes in: start it again
+  ac.onstatechange=()=>{if(ac&&ac.state!=='running'&&ac.state!=='closed'&&!document.hidden)ac.resume().catch(()=>{})};
+  return ac;
+}
 function audio(){
   if(!ac){
     session(micOn?'play-and-record':'playback');
-    try{ac=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});}catch(e){return null}
-    nb=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);
-    const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    if(!makeCtx())return null;
   }
   if(ac.state!=='running')ac.resume().catch(()=>{});
   return ac;
@@ -321,20 +327,30 @@ const t=currentTime;if(idx>=0&&t-this.last>this.gap){this.last=t;this.port.postM
 if(pk<thr)this.floor=this.floor*.995+pk*.005;
 if(pk>this.acc)this.acc=pk;if(++this.cnt>=10){this.port.postMessage({lvl:this.acc,thr});this.cnt=0;this.acc=0}return true}}
 registerProcessor('onset',O)`;
-let micNode=null,micStream=null,setDet=()=>{};
+let micNode=null,micStream=null,micSrc=null,heardLvl=0,silentT=0,setDet=()=>{};
 const minAbsFor=v=>.32*Math.pow(.62,v-1);
 async function startMic(){
   if(!audio()){micMsg.textContent=L.noSound;return}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){micMsg.textContent=L.noMic;return}
   micMsg.textContent=L.asking;
+  stopMic();
   session('play-and-record');
   try{
     micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-  }catch(e){micMsg.textContent=L.blocked;return}
-  const src=ac.createMediaStreamSource(micStream),sink=ac.createGain();sink.gain.value=0;sink.connect(ac.destination);
+  }catch(e){
+    try{micStream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e2){micMsg.textContent=L.blocked;return}
+  }
+  // iPhone: sound was started in "playback only" mode, which can't hear the mic.
+  // Start a fresh sound engine now that the mic is open, so it records and plays.
+  if(ac&&!ac._mic){try{ac.close()}catch(e){}ac=null}
+  if(!ac){if(!makeCtx()){micMsg.textContent=L.noSound;return}ac._mic=true}
+  if(ac.state!=='running')try{await ac.resume()}catch(e){}
+  micStream.getAudioTracks().forEach(tr=>{tr.onended=()=>{if(micOn){micMsg.textContent=L.micLost;flagMic(false)}}});
+  // keep the mic source in a global: Safari can silently drop it otherwise
+  micSrc=ac.createMediaStreamSource(micStream);const src=micSrc,sink=ac.createGain();sink.gain.value=0;sink.connect(ac.destination);
   try{
     const url=URL.createObjectURL(new Blob([WORKLET],{type:'application/javascript'}));
-    await ac.audioWorklet.addModule(url);
+    if(!ac._wl){await ac.audioWorklet.addModule(url);ac._wl=true}
     micNode=new AudioWorkletNode(ac,'onset');
     micNode.port.onmessage=e=>onMic(e.data);
     setDet=o=>micNode.port.postMessage(o);
@@ -352,9 +368,17 @@ async function startMic(){
   setDet({minAbs:minAbsFor(+sens.value)});
   micOn=true;store.set('mode','mic');setChip();
   micMsg.textContent=L.listening;
+  // if the mic gives pure silence, say so instead of failing quietly
+  heardLvl=0;clearTimeout(silentT);silentT=setTimeout(()=>{if(micOn&&heardLvl<.0003)micMsg.textContent=L.micSilent},3000);
 }
+function stopMic(){
+  try{micNode&&micNode.disconnect()}catch(e){}try{micSrc&&micSrc.disconnect()}catch(e){}
+  if(micStream)micStream.getTracks().forEach(t=>{t.onended=null;t.stop()});
+  micNode=micSrc=micStream=null;
+}
+function flagMic(on){micOn=on;setChip()}
 function onMic(m){
-  if(m.lvl!==undefined){lvl.style.width=Math.min(100,Math.sqrt(m.lvl)*100)+'%';thrEl.style.left=Math.min(98,Math.sqrt(m.thr)*100)+'%';return}
+  if(m.lvl!==undefined){if(m.lvl>heardLvl)heardLvl=m.lvl;lvl.style.width=Math.min(100,Math.sqrt(m.lvl)*100)+'%';thrEl.style.left=Math.min(98,Math.sqrt(m.thr)*100)+'%';return}
   if(calib){calib.push(m.hit);return}
   hitCount++;hitsEl.textContent=L.heard(hitCount);
   if(phase==='turn'){flash();record(m.hit-(micLatency??(outLat()+.03)))}
@@ -496,7 +520,7 @@ fastBtn.addEventListener('click',()=>setSpeed('fast'));
 $('gear').addEventListener('click',()=>{clearAll();busy(false);if(phase!=='finished')phase='idle';sheet.classList.add('open')});
 $('done').addEventListener('click',()=>{sheet.classList.remove('open');audio();if(phase!=='finished')speak(st.step?L.back:L.hi)});
 $('micOn').addEventListener('click',startMic);
-$('tapOn').addEventListener('click',()=>{micOn=false;store.set('mode','tap');setChip();micMsg.textContent=L.tapMode});
+$('tapOn').addEventListener('click',()=>{stopMic();micOn=false;store.set('mode','tap');setChip();micMsg.textContent=L.tapMode});
 $('cal').addEventListener('click',calibrate);
 sens.value=store.get('sens',6);
 sens.addEventListener('input',()=>{store.set('sens',+sens.value);setDet({minAbs:minAbsFor(+sens.value)})});
